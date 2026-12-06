@@ -1,8 +1,9 @@
 # Builds the audience pages and guides from the data below.
-# Run from the repo root: python3 tools/build.py   (PREVIEW=1 adds noindex)
+# Run from the repo root: python3 tools/build.py   (PREVIEW=1 adds noindex and skips the sitemap)
 import html, json, os, urllib.parse
 
-PREVIEW = os.environ.get('PREVIEW', '1') == '1'
+PREVIEW = os.environ.get('PREVIEW', '0') == '1'
+PAGES = []
 SITE = 'https://catchframemedia.com'
 WA = '972528777496'
 
@@ -101,6 +102,7 @@ def write(path, title, desc, body, objs, ogtype='website'):
     url = SITE + path
     page = HEAD.format(robots='<meta name="robots" content="noindex,nofollow">\n' if PREVIEW else '',
                        title=e(title), url=url, desc=e(desc), ogtype=ogtype, schema=schema(objs), SITE=SITE, WA=WA) + body + FOOT
+    PAGES.append(path)
     d = '.' + path
     os.makedirs(d, exist_ok=True)
     open(d + 'index.html', 'w', encoding='utf-8').write(page)
@@ -286,4 +288,11 @@ body = f'''<section class="page-hero">{crumbs([('מדריכים', None)])}
 {cta('לא מצאתם תשובה? כתבו לנו.', 'היי נירית, יש לי שאלה על סרטון AI')}
 '''
 write('/guides/', 'מדריכים וטיפים לסרטוני AI | CatchFrame Media', 'מדריכים לסרטוני AI: כמה זה עולה, רעיונות לבר ובת מצווה ומה להכין לסרטון, וסרטון ליום הזיכרון בבית ספר.', body, [bc([('מדריכים', '/guides/')])])
+if not PREVIEW:
+    import datetime
+    today = datetime.date.today().isoformat()
+    urls = ['/'] + PAGES
+    open('sitemap.xml', 'w', encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + ''.join(f'<url><loc>{SITE}{u}</loc><lastmod>{today}</lastmod></url>\n' for u in urls) + '</urlset>\n')
+
 print('built', len(AUD), 'audience pages and', len(GUIDES), 'guides; preview =', PREVIEW)
