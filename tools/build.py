@@ -1,5 +1,6 @@
 # Builds the audience pages and guides from the data below.
 # Run from the repo root: python3 tools/build.py   (PREVIEW=1 adds noindex and skips the sitemap)
+# An AUD entry with draft=True gets noindex, is left out of the sitemap and of the other pages' links.
 import html, json, os, urllib.parse
 
 PREVIEW = os.environ.get('PREVIEW', '0') == '1'
@@ -98,11 +99,11 @@ def faq_html(faq):
 def schema(objs):
     return '\n'.join('<script type="application/ld+json">\n' + json.dumps(o, ensure_ascii=False) + '\n</script>' for o in objs)
 
-def write(path, title, desc, body, objs, ogtype='website'):
+def write(path, title, desc, body, objs, ogtype='website', draft=False):
     url = SITE + path
-    page = HEAD.format(robots='<meta name="robots" content="noindex,nofollow">\n' if PREVIEW else '',
+    page = HEAD.format(robots='<meta name="robots" content="noindex,nofollow">\n' if (PREVIEW or draft) else '',
                        title=e(title), url=url, desc=e(desc), ogtype=ogtype, schema=schema(objs), SITE=SITE, WA=WA) + body + FOOT
-    PAGES.append(path)
+    if not draft: PAGES.append(path)
     d = '.' + path
     os.makedirs(d, exist_ok=True)
     open(d + 'index.html', 'w', encoding='utf-8').write(page)
@@ -185,12 +186,26 @@ AUD = [
        ('אפשר לבנות דמות קבועה למותג?','כן. אפשר ליצור דמות שחוזרת בכל הסרטונים, כמו "בטונית" שיצרנו ל-FindU.'),
        ('מקבלים גרסאות לרשתות?','כן. אפשר לקבל גרסה ראשית וגרסאות קצרות בפורמט אנכי לרילס וטיקטוק.')],
   cta='רוצים סרטון לעסק?', msg='היי נירית, אשמח לשמוע על סרטון AI לעסק שלי'),
+ dict(path='/old-photos/', short='תמונות שמתעוררות לחיים',
+  title='תמונות ישנות שמתעוררות לחיים: סרטון AI מתמונות | CatchFrame Media',
+  desc='הופכים תמונות ישנות מהאלבום לסרטון AI מרגש: סבא וסבתא, ההורים, החתונה של פעם. מתנה ליום הולדת, יום נישואין, חג או אירוע משפחתי.',
+  h1='תמונות ישנות שמתעוררות לחיים',
+  lead='שולחים לנו תמונות מהאלבום, ומקבלים סרטון שבו הן זזות, מחייכות ומספרות סיפור. מתנה שאף אחד במשפחה לא ישכח.',
+  intro=['התמונה של סבא וסבתא מהחתונה, ההורים כשהיו צעירים, הבית שבו גדלתם. בעזרת AI התמונות האלה מתעוררות: האנשים מחייכים, מסתובבים, מנופפים, והסצנה ממשיכה לזוז.',
+         'אפשר להחיות כמה תמונות בודדות, או לבנות מהן סרטון שלם עם מוזיקה, כיתובים וסיפור, מהילדות ועד היום. מקבלים קובץ מוכן להקרנה באירוע ולשליחה בוואטסאפ.'],
+  uses=['מתנה ליום הולדת עגול', 'יום נישואין', 'הפתעה לסבא וסבתא', 'סרטון לאירוע משפחתי', 'סרטון זיכרון והנצחה', 'מתנה לחג'],
+  vids=[('glTZpROFGLE','התאומים שרף, יום הולדת 70'),('Ild9A0ipYYg','החתונה של כרמל ויגאל')],
+  faq=[('אילו תמונות אפשר לשלוח?','כל תמונה שבה רואים את הפנים בבירור, גם ישנה, בשחור-לבן או סרוקה מהאלבום. צילום טוב של התמונה בטלפון מספיק.'),
+       ('כמה זה עולה?','תלוי בכמה תמונות רוצים להחיות ובאורך הסרטון. שלחו לנו את התמונות בוואטסאפ ותקבלו הצעת מחיר.'),
+       ('כמה זמן לוקח?','תלוי בהיקף. אם יש תאריך של אירוע או יום הולדת, ספרו לנו ונתאים את לוח הזמנים.')],
+  draft=True,
+  cta='יש לכם תמונה שהייתם רוצים לראות זזה?', msg='היי נירית, יש לי תמונות ישנות שאשמח להפוך לסרטון'),
 ]
 
 for p in AUD:
     uses = ''.join(f'<li>{e(u)}</li>' for u in p['uses'])
     intro = ''.join(f'<p>{e(x)}</p>' for x in p['intro'])
-    others = ''.join(f'<a href="{q["path"]}"><strong>{e(q["h1"])}</strong><span>{e(q["lead"])}</span></a>' for q in AUD if q is not p)
+    others = ''.join(f'<a href="{q["path"]}"><strong>{e(q["h1"])}</strong><span>{e(q["lead"])}</span></a>' for q in AUD if q is not p and not q.get('draft'))
     body = f'''<section class="page-hero">{crumbs([(p['short'], None)])}
 <div class="wrap"><span class="tag">We catch your frame</span><h1>{e(p['h1'])}</h1><p class="lead">{e(p['lead'])}</p>
 <div class="btn-row"><a href="{wa(p['msg'])}" class="btn btn-gold" target="_blank" rel="noopener">שלחו הודעה בוואטסאפ</a><a href="#work" class="btn btn-ghost">לסרטונים</a></div></div></section>
@@ -207,7 +222,7 @@ for p in AUD:
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in p['faq']]},
         bc([(p['short'], p['path'])]),
     ]
-    write(p['path'], p['title'], p['desc'], body, objs)
+    write(p['path'], p['title'], p['desc'], body, objs, draft=p.get('draft', False))
 
 # ---------- guides ----------
 GUIDES = [
